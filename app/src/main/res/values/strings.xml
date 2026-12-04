@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">PhotoWidget</string>
+    <string name="widget_description">Tampilkan satu atau beberapa foto galeri dengan kompresi WebP resolusi asli.</string>
+</resources>
