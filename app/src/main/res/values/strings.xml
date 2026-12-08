@@ -1,9 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">CERO</string>
-    <string name="tab_info">Info</string>
-    <string name="tab_chat">Chat</string>
-    <string name="tab_music">Musik</string>
-    <string name="tab_tools">Tools</string>
-    <string name="tab_profile">Profil</string>
+    <string name="app_name">Dilzx AM</string>
+    <string name="loading_status">Memuat</string>
+    <string name="error_title">Koneksi terputus</string>
+    <string name="error_subtitle">Tidak dapat terhubung ke am.dilzx.web.id. Periksa jaringan lalu coba lagi.</string>
+    <string name="action_retry">Muat Ulang</string>
+
+    <string name="perm_title">Izinkan Pemutaran Latar Belakang</string>
+    <string name="perm_desc">Agar musik tetap stabil saat layar mati atau pindah aplikasi, aktifkan izin notifikasi dan pengecualian penghemat baterai.</string>
+    <string name="perm_item_notif_title">Notifikasi Media</string>
+    <string name="perm_item_notif_desc">Menjaga sesi audio tetap aktif di bilah notifikasi.</string>
+    <string name="perm_item_battery_title">Latar Belakang Tanpa Batas</string>
+    <string name="perm_item_battery_desc">Mencegah sistem menghentikan musik saat layar terkunci.</string>
+    <string name="perm_allow">Aktifkan Izin</string>
+    <string name="perm_later">Nanti Saja</string>
+
+    <string name="notif_channel_name">Pemutaran Audio</string>
+    <string name="notif_channel_desc">Menjaga pemutaran musik tetap berjalan stabil di latar belakang</string>
+    <string name="notif_title">Dilzx AM</string>
+    <string name="notif_subtitle">Audio latar belakang aktif</string>
+    <string name="notif_stop">Hentikan</string>
 </resources>

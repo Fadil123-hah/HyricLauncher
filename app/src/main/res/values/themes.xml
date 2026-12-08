@@ -1,13 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.CeroFormal" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">@color/cero_accent_primary</item>
-        <item name="colorOnPrimary">@color/cero_accent_contrast</item>
-        <item name="colorSurface">@color/cero_bg_surface</item>
-        <item name="colorOnSurface">@color/cero_text_primary</item>
-        <item name="android:windowBackground">@color/cero_bg_base</item>
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@color/cero_bg_base</item>
-        <item name="android:windowTranslucentStatus">false</item>
+    <style name="Theme.DilzxAM" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/canvas_oled</item>
+        <item name="android:statusBarColor">@color/canvas_oled</item>
+        <item name="android:navigationBarColor">@color/canvas_oled</item>
+        <item name="colorPrimary">@color/accent_emerald</item>
+        <item name="colorSurface">@color/surface_elevated</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Theme.DilzxAM.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.DilzxAM.BottomSheet</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:navigationBarColor">@color/surface_elevated</item>
+    </style>
+
+    <style name="Widget.DilzxAM.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="android:background">@android:color/transparent</item>
     </style>
 </resources>

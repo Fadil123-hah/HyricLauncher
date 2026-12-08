@@ -1,87 +1,112 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/mainBlurRoot"
+    android:id="@+id/rootContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/cero_bg_base">
+    android:background="@color/canvas_oled">
 
-    <!-- Wallpaper Dinamis (Cero Anime / Formal Graphite / Custom Galeri) -->
-    <ImageView
-        android:id="@+id/ivAppWallpaper"
+    <!-- Full-screen Background-Safe WebView (no top progress bar) -->
+    <id.web.dilzx.am.web.BackgroundWebView
+        android:id="@+id/webView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:scaleType="centerCrop"
-        android:src="@drawable/bg_cero_gray" />
+        android:background="@color/canvas_oled"
+        android:overScrollMode="never" />
 
-    <!-- Subtle Dark Scrim agar teks selalu kontras tinggi -->
-    <View
+    <!-- Real Loading Overlay: Pure OLED Black + Unity-Style Gleaming Dilzx Code WebP Logo -->
+    <FrameLayout
+        android:id="@+id/loadingOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#660D0F12" />
+        android:background="@color/canvas_oled"
+        android:clickable="true"
+        android:focusable="true">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:fitsSystemWindows="true">
+        <id.web.dilzx.am.ui.UnityGleamLogoView
+            android:id="@+id/unityLogoView"
+            android:layout_width="290dp"
+            android:layout_height="290dp"
+            android:layout_gravity="center"
+            android:layout_marginBottom="24dp" />
 
-        <!-- Top Bar Minimalis + Live FPS & Ping HUD -->
+        <!-- Minimal Real Progress Telemetry pinned cleanly near bottom -->
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="16dp">
-
-            <TextView
-                android:id="@+id/tvTopBrand"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:letterSpacing="0.10"
-                android:text="CERO"
-                android:textColor="@color/cero_text_primary"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvFpsHud"
-                android:layout_width="wrap_content"
-                android:layout_height="28dp"
-                android:background="@drawable/bg_pill_hud"
-                android:gravity="center"
-                android:paddingHorizontal="10dp"
-                android:text="60 FPS • -- ms"
-                android:textColor="@color/cero_text_secondary"
-                android:textSize="11sp"
-                android:fontFamily="monospace" />
-        </LinearLayout>
-
-        <FrameLayout
-            android:id="@+id/fragmentContainer"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <!-- Bottom Navigation dengan Real Blur (Android 8 - 15+) -->
-        <eightbitlab.com.blurview.BlurView
-            android:id="@+id/bottomNavBlur"
-            android:layout_width="match_parent"
+            android:layout_width="200dp"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="12dp"
-            android:layout_marginBottom="10dp">
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="52dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
 
-            <com.google.android.material.bottomnavigation.BottomNavigationView
-                android:id="@+id/bottomNav"
+            <TextView
+                android:id="@+id/tvLoadingPercent"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:letterSpacing="0.14"
+                android:text="0%"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp" />
+
+            <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="62dp"
-                android:background="@android:color/transparent"
-                app:elevation="0dp"
-                app:itemIconTint="@color/cero_text_primary"
-                app:itemTextColor="@color/cero_text_secondary"
-                app:labelVisibilityMode="labeled"
-                app:menu="@menu/bottom_nav_menu" />
-        </eightbitlab.com.blurview.BlurView>
+                android:layout_height="2dp"
+                android:layout_marginTop="10dp"
+                android:background="@color/progress_track">
+
+                <View
+                    android:id="@+id/viewProgressFill"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:background="@color/accent_emerald" />
+            </FrameLayout>
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Restrained Offline / Network Error State -->
+    <LinearLayout
+        android:id="@+id/errorOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/canvas_oled"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="32dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/error_title"
+            android:textColor="@color/text_primary"
+            android:textSize="18sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:lineSpacingExtra="3dp"
+            android:text="@string/error_subtitle"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/btnRetry"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_marginTop="24dp"
+            android:background="@drawable/bg_btn_primary"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:minWidth="148dp"
+            android:paddingHorizontal="24dp"
+            android:text="@string/action_retry"
+            android:textColor="@color/canvas_oled"
+            android:textSize="14sp" />
     </LinearLayout>
+
 </FrameLayout>
