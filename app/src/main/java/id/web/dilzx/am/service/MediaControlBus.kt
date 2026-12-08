@@ -1,18 +1,19 @@
 package id.web.dilzx.am.service
 
 /**
- * Lightweight in-process bridge connecting the Android SystemUI Media Panel
- * (Play/Pause/Next/Prev/Stop) directly to MainActivity's WebView audio player.
+ * In-process bridge connecting the Android SystemUI Media Panel
+ * (Play/Pause/Next/Prev/Seek/Stop) directly to MainActivity's WebView player.
  */
 object MediaControlBus {
 
-    enum class Command {
-        PLAY,
-        PAUSE,
-        TOGGLE_PLAY_PAUSE,
-        NEXT,
-        PREVIOUS,
-        STOP
+    sealed class Command {
+        data object Play : Command()
+        data object Pause : Command()
+        data object TogglePlayPause : Command()
+        data object Next : Command()
+        data object Previous : Command()
+        data object Stop : Command()
+        data class SeekTo(val positionMs: Long) : Command()
     }
 
     @Volatile

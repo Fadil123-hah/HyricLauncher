@@ -126,21 +126,27 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 when (command) {
-                    MediaControlBus.Command.PLAY -> {
-                        binding.webView.evaluateJavascript(JS_PLAY_MEDIA, null)
+                    is MediaControlBus.Command.Play -> {
+                        binding.webView.evaluateJavascript("window.__dilzxCtrl && window.__dilzxCtrl.play();", null)
                     }
-                    MediaControlBus.Command.PAUSE,
-                    MediaControlBus.Command.STOP -> {
-                        binding.webView.evaluateJavascript(JS_PAUSE_MEDIA, null)
+                    is MediaControlBus.Command.Pause,
+                    is MediaControlBus.Command.Stop -> {
+                        binding.webView.evaluateJavascript("window.__dilzxCtrl && window.__dilzxCtrl.pause();", null)
                     }
-                    MediaControlBus.Command.TOGGLE_PLAY_PAUSE -> {
-                        binding.webView.evaluateJavascript(JS_TOGGLE_MEDIA, null)
+                    is MediaControlBus.Command.TogglePlayPause -> {
+                        binding.webView.evaluateJavascript("window.__dilzxCtrl && window.__dilzxCtrl.toggle();", null)
                     }
-                    MediaControlBus.Command.NEXT -> {
-                        binding.webView.evaluateJavascript(JS_NEXT_TRACK, null)
+                    is MediaControlBus.Command.Next -> {
+                        binding.webView.evaluateJavascript("window.__dilzxCtrl && window.__dilzxCtrl.next();", null)
                     }
-                    MediaControlBus.Command.PREVIOUS -> {
-                        binding.webView.evaluateJavascript(JS_PREV_TRACK, null)
+                    is MediaControlBus.Command.Previous -> {
+                        binding.webView.evaluateJavascript("window.__dilzxCtrl && window.__dilzxCtrl.prev();", null)
+                    }
+                    is MediaControlBus.Command.SeekTo -> {
+                        binding.webView.evaluateJavascript(
+                            "window.__dilzxCtrl && window.__dilzxCtrl.seekTo(${command.positionMs});",
+                            null
+                        )
                     }
                 }
             }
@@ -230,10 +236,16 @@ class MainActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 hasMainFrameError = false
+                // Inject early so HTMLMediaElement.prototype.play & navigator.mediaSession are hooked before app scripts run
+                view?.evaluateJavascript(JS_INSTALL_AUDIO_ENGINE, null)
                 if (!isInitialLoadComplete) {
                     binding.errorOverlay.visibility = View.GONE
                     binding.loadingOverlay.visibility = View.VISIBLE
                 }
+            }
+
+            override fun onPageCommitVisible(view: WebView?, url: String?) {
+                view?.evaluateJavascript(JS_INSTALL_AUDIO_ENGINE, null)
             }
 
             override fun shouldOverrideUrlLoading(
@@ -257,9 +269,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
-                // Inject lightweight audio observer so the notification media panel
-                // syncs real play/pause state & track title from the web page.
-                view?.evaluateJavascript(JS_INSTALL_AUDIO_OBSERVER, null)
+                view?.evaluateJavascript(JS_INSTALL_AUDIO_ENGINE, null)
 
                 if (!hasMainFrameError && !isInitialLoadComplete) {
                     animateProgressTo(100)
@@ -464,14 +474,26 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun onMediaStateChanged(title: String?, artist: String?, playing: Boolean) {
+        fun onMediaStateChanged(
+            title: String?,
+            artist: String?,
+            artworkUrl: String?,
+            playing: Boolean,
+            positionMs: Double,
+            durationMs: Double
+        ) {
             runOnUiThread {
                 if (!needsNotificationPermission()) {
+                    val safePos = if (positionMs.isFinite() && positionMs >= 0) positionMs.toLong() else 0L
+                    val safeDur = if (durationMs.isFinite() && durationMs > 0) durationMs.toLong() else 0L
                     BackgroundAudioService.updateState(
-                        this@MainActivity,
-                        title,
-                        artist,
-                        playing
+                        context = this@MainActivity,
+                        title = title,
+                        artist = artist,
+                        artworkUrl = artworkUrl,
+                        isPlaying = playing,
+                        positionMs = safePos,
+                        durationMs = safeDur
                     )
                 }
             }
@@ -482,77 +504,282 @@ class MainActivity : AppCompatActivity() {
         private const val TARGET_URL = "https://am.dilzx.web.id"
         private const val TARGET_HOST = "am.dilzx.web.id"
 
-        private val JS_INSTALL_AUDIO_OBSERVER = """
+        /**
+         * Hooks BOTH detached `new Audio()` instances (via HTMLMediaElement.prototype.play)
+         * AND DOM <audio>/<video> elements, plus navigator.mediaSession metadata & handlers,
+         * so Play/Pause/Prev/Next/SeekTo, real duration/timeline, and real song cover art
+         * sync 100% accurately with the Android Media Control Panel.
+         */
+        private val JS_INSTALL_AUDIO_ENGINE = """
             (function() {
-                if (window.__dilzxAudioHooked) return;
-                window.__dilzxAudioHooked = true;
-                function syncState(playing) {
+                if (window.__dilzxEngineInstalled) return;
+                window.__dilzxEngineInstalled = true;
+
+                var trackedSet = new Set();
+                var activeMedia = null;
+                var mediaHandlers = {};
+                var lastSyncTime = 0;
+
+                function resolveUrl(u) {
+                    if (!u) return '';
+                    try { return new URL(u, window.location.href).href; } catch (e) { return u; }
+                }
+
+                function pickLargestArtwork(artworkList) {
+                    if (!artworkList || !artworkList.length) return '';
+                    var best = artworkList[0].src || '';
+                    var bestSize = 0;
+                    for (var i = 0; i < artworkList.length; i++) {
+                        var item = artworkList[i];
+                        if (!item || !item.src) continue;
+                        var sz = 0;
+                        if (item.sizes) {
+                            var m = String(item.sizes).match(/(\d+)/);
+                            if (m) sz = parseInt(m[1], 10) || 0;
+                        }
+                        if (sz >= bestSize) {
+                            bestSize = sz;
+                            best = item.src;
+                        }
+                    }
+                    return resolveUrl(best);
+                }
+
+                function findCoverFromDom() {
+                    var selectors = [
+                        '[class*="player" i] img[src]',
+                        '[id*="player" i] img[src]',
+                        'img[class*="cover" i][src]',
+                        'img[class*="art" i][src]',
+                        'img[class*="thumb" i][src]',
+                        'img[id*="cover" i][src]',
+                        'img[id*="art" i][src]',
+                        'img[id*="thumb" i][src]',
+                        '[class*="cover" i] img[src]',
+                        '[class*="music" i] img[src]',
+                        '[class*="track" i] img[src]',
+                        '[class*="song" i] img[src]'
+                    ];
+                    for (var s = 0; s < selectors.length; s++) {
+                        var imgs = document.querySelectorAll(selectors[s]);
+                        for (var i = 0; i < imgs.length; i++) {
+                            var img = imgs[i];
+                            if (!img.src || img.src.indexOf('data:image/svg') === 0) continue;
+                            var rect = img.getBoundingClientRect();
+                            if (rect.width >= 32 && rect.height >= 32) {
+                                return resolveUrl(img.currentSrc || img.src);
+                            }
+                        }
+                    }
+                    // Also check background-image on cover/art containers
+                    var bgEls = document.querySelectorAll('[class*="cover" i], [class*="art" i], [id*="cover" i]');
+                    for (var j = 0; j < bgEls.length; j++) {
+                        var bg = window.getComputedStyle(bgEls[j]).backgroundImage;
+                        if (bg && bg.indexOf('url(') === 0) {
+                            var cleaned = bg.slice(4, -1).replace(/^["']|["']$/g, '');
+                            if (cleaned && cleaned.indexOf('data:image/svg') !== 0) {
+                                return resolveUrl(cleaned);
+                            }
+                        }
+                    }
+                    return '';
+                }
+
+                function findTextFromDom(selectors) {
+                    for (var s = 0; s < selectors.length; s++) {
+                        var el = document.querySelector(selectors[s]);
+                        if (el) {
+                            var txt = (el.textContent || '').trim();
+                            if (txt && txt.length <= 120) return txt;
+                        }
+                    }
+                    return '';
+                }
+
+                function getActiveMedia() {
+                    if (activeMedia) return activeMedia;
+                    var domList = document.querySelectorAll('audio, video');
+                    for (var i = 0; i < domList.length; i++) {
+                        attachMedia(domList[i]);
+                        if (!domList[i].paused) return domList[i];
+                    }
+                    if (domList.length > 0) return domList[0];
+                    var iter = trackedSet.values().next();
+                    return iter.done ? null : iter.value;
+                }
+
+                function pushSync(force) {
+                    var now = Date.now();
+                    if (!force && (now - lastSyncTime) < 900) return;
+                    lastSyncTime = now;
+
                     try {
+                        var m = getActiveMedia();
+                        var playing = m ? (!m.paused && !m.ended) : false;
+                        var posMs = (m && isFinite(m.currentTime)) ? (m.currentTime * 1000) : 0;
+                        var durMs = (m && isFinite(m.duration) && m.duration > 0) ? (m.duration * 1000) : 0;
+
                         var meta = (navigator.mediaSession && navigator.mediaSession.metadata) || null;
-                        var title = (meta && meta.title) || document.title || 'Dilzx AM';
-                        var artist = (meta && meta.artist) || 'am.dilzx.web.id';
-                        if (window.DilzxAudio) {
-                            window.DilzxAudio.onMediaStateChanged(title, artist, !!playing);
+                        var title = (meta && meta.title) || findTextFromDom([
+                            '[class*="player" i] [class*="title" i]',
+                            '[id*="player" i] [class*="title" i]',
+                            '[class*="song-title" i]',
+                            '[class*="track-title" i]',
+                            '[id*="title" i]'
+                        ]) || document.title || 'Dilzx AM';
+
+                        var artist = (meta && meta.artist) || findTextFromDom([
+                            '[class*="player" i] [class*="artist" i]',
+                            '[id*="player" i] [class*="artist" i]',
+                            '[class*="song-artist" i]',
+                            '[class*="track-artist" i]',
+                            '[id*="artist" i]'
+                        ]) || 'am.dilzx.web.id';
+
+                        var artwork = (meta && meta.artwork && meta.artwork.length)
+                            ? pickLargestArtwork(meta.artwork)
+                            : findCoverFromDom();
+
+                        if (window.DilzxAudio && window.DilzxAudio.onMediaStateChanged) {
+                            window.DilzxAudio.onMediaStateChanged(title, artist, artwork, playing, posMs, durMs);
                         }
                     } catch (e) {}
                 }
-                document.addEventListener('play', function(e) {
-                    if (e.target && (e.target.tagName === 'AUDIO' || e.target.tagName === 'VIDEO')) {
-                        syncState(true);
+
+                function attachMedia(el) {
+                    if (!el || trackedSet.has(el)) return;
+                    trackedSet.add(el);
+                    el.addEventListener('play', function() { activeMedia = el; pushSync(true); });
+                    el.addEventListener('playing', function() { activeMedia = el; pushSync(true); });
+                    el.addEventListener('pause', function() { activeMedia = el; pushSync(true); });
+                    el.addEventListener('ended', function() { pushSync(true); });
+                    el.addEventListener('loadedmetadata', function() { activeMedia = el; pushSync(true); });
+                    el.addEventListener('durationchange', function() { activeMedia = el; pushSync(true); });
+                    el.addEventListener('seeked', function() { pushSync(true); });
+                    el.addEventListener('timeupdate', function() {
+                        if (el === activeMedia || !activeMedia) {
+                            activeMedia = el;
+                            pushSync(false);
+                        }
+                    });
+                }
+
+                // 1. Hook HTMLMediaElement.prototype.play() so detached `new Audio()` is ALWAYS captured
+                var origPlay = HTMLMediaElement.prototype.play;
+                HTMLMediaElement.prototype.play = function() {
+                    activeMedia = this;
+                    attachMedia(this);
+                    var res = origPlay.apply(this, arguments);
+                    setTimeout(function() { pushSync(true); }, 120);
+                    return res;
+                };
+
+                // 2. Hook navigator.mediaSession.setActionHandler & metadata updates
+                if (navigator.mediaSession) {
+                    try {
+                        var origSetHandler = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession);
+                        navigator.mediaSession.setActionHandler = function(action, handler) {
+                            mediaHandlers[action] = handler;
+                            return origSetHandler(action, handler);
+                        };
+                    } catch (e) {}
+                }
+
+                // 3. Attach any existing DOM media elements
+                var existing = document.querySelectorAll('audio, video');
+                for (var i = 0; i < existing.length; i++) attachMedia(existing[i]);
+
+                // 4. Click helper for Next / Prev buttons if site doesn't register MediaSession handlers
+                function clickMatchingButton(keywords) {
+                    var candidates = document.querySelectorAll('button, [role="button"], a');
+                    for (var i = 0; i < candidates.length; i++) {
+                        var el = candidates[i];
+                        var hay = (
+                            (el.getAttribute('aria-label') || '') + ' ' +
+                            (el.getAttribute('title') || '') + ' ' +
+                            (el.id || '') + ' ' +
+                            (typeof el.className === 'string' ? el.className : '') + ' ' +
+                            (el.getAttribute('data-action') || '')
+                        ).toLowerCase();
+                        for (var k = 0; k < keywords.length; k++) {
+                            if (hay.indexOf(keywords[k]) !== -1) {
+                                el.click();
+                                return true;
+                            }
+                        }
                     }
-                }, true);
-                document.addEventListener('pause', function(e) {
-                    if (e.target && (e.target.tagName === 'AUDIO' || e.target.tagName === 'VIDEO')) {
-                        syncState(false);
+                    return false;
+                }
+
+                // 5. Public control interface called by MainActivity from the Android Media Panel
+                window.__dilzxCtrl = {
+                    play: function() {
+                        if (typeof mediaHandlers['play'] === 'function') {
+                            try { mediaHandlers['play'](); setTimeout(function(){ pushSync(true); }, 150); return; } catch (e) {}
+                        }
+                        var m = getActiveMedia();
+                        if (m) {
+                            m.play().catch(function(){});
+                            setTimeout(function(){ pushSync(true); }, 150);
+                        } else {
+                            clickMatchingButton(['play']);
+                        }
+                    },
+                    pause: function() {
+                        if (typeof mediaHandlers['pause'] === 'function') {
+                            try { mediaHandlers['pause'](); setTimeout(function(){ pushSync(true); }, 150); return; } catch (e) {}
+                        }
+                        var pausedAny = false;
+                        trackedSet.forEach(function(m) {
+                            if (!m.paused) { m.pause(); pausedAny = true; }
+                        });
+                        var domList = document.querySelectorAll('audio, video');
+                        for (var i = 0; i < domList.length; i++) {
+                            if (!domList[i].paused) { domList[i].pause(); pausedAny = true; }
+                        }
+                        if (!pausedAny) clickMatchingButton(['pause']);
+                        setTimeout(function(){ pushSync(true); }, 150);
+                    },
+                    toggle: function() {
+                        var m = getActiveMedia();
+                        if (m && !m.paused) this.pause(); else this.play();
+                    },
+                    next: function() {
+                        if (typeof mediaHandlers['nexttrack'] === 'function') {
+                            try { mediaHandlers['nexttrack'](); setTimeout(function(){ pushSync(true); }, 250); return; } catch (e) {}
+                        }
+                        if (!clickMatchingButton(['next', 'forward', 'skip-next', 'skip_next'])) {
+                            var m = getActiveMedia();
+                            if (m && isFinite(m.duration)) {
+                                m.currentTime = Math.min(m.duration, m.currentTime + 15);
+                            }
+                        }
+                        setTimeout(function(){ pushSync(true); }, 250);
+                    },
+                    prev: function() {
+                        if (typeof mediaHandlers['previoustrack'] === 'function') {
+                            try { mediaHandlers['previoustrack'](); setTimeout(function(){ pushSync(true); }, 250); return; } catch (e) {}
+                        }
+                        if (!clickMatchingButton(['prev', 'previous', 'backward', 'skip-prev', 'skip_prev'])) {
+                            var m = getActiveMedia();
+                            if (m) {
+                                m.currentTime = Math.max(0, m.currentTime - 15);
+                            }
+                        }
+                        setTimeout(function(){ pushSync(true); }, 250);
+                    },
+                    seekTo: function(posMs) {
+                        var sec = Math.max(0, (Number(posMs) || 0) / 1000);
+                        if (typeof mediaHandlers['seekto'] === 'function') {
+                            try { mediaHandlers['seekto']({ seekTime: sec }); setTimeout(function(){ pushSync(true); }, 120); return; } catch (e) {}
+                        }
+                        var m = getActiveMedia();
+                        if (m && isFinite(m.duration) && m.duration > 0) {
+                            m.currentTime = Math.min(m.duration, sec);
+                            setTimeout(function(){ pushSync(true); }, 120);
+                        }
                     }
-                }, true);
-            })();
-        """.trimIndent()
-
-        private val JS_PLAY_MEDIA = """
-            (function() {
-                var list = document.querySelectorAll('audio, video');
-                for (var i = 0; i < list.length; i++) {
-                    if (list[i].paused) { list[i].play().catch(function(){}); return; }
-                }
-            })();
-        """.trimIndent()
-
-        private val JS_PAUSE_MEDIA = """
-            (function() {
-                var list = document.querySelectorAll('audio, video');
-                for (var i = 0; i < list.length; i++) {
-                    if (!list[i].paused) { list[i].pause(); }
-                }
-            })();
-        """.trimIndent()
-
-        private val JS_TOGGLE_MEDIA = """
-            (function() {
-                var list = document.querySelectorAll('audio, video');
-                for (var i = 0; i < list.length; i++) {
-                    if (list[i].paused) { list[i].play().catch(function(){}); }
-                    else { list[i].pause(); }
-                    return;
-                }
-            })();
-        """.trimIndent()
-
-        private val JS_NEXT_TRACK = """
-            (function() {
-                var btn = document.querySelector('[aria-label*="next" i], [title*="next" i], .next, #next, button[data-action="next"]');
-                if (btn) { btn.click(); return; }
-                var a = document.querySelector('audio, video');
-                if (a && isFinite(a.duration)) { a.currentTime = Math.min(a.duration, a.currentTime + 15); }
-            })();
-        """.trimIndent()
-
-        private val JS_PREV_TRACK = """
-            (function() {
-                var btn = document.querySelector('[aria-label*="prev" i], [title*="prev" i], .prev, #prev, button[data-action="prev"]');
-                if (btn) { btn.click(); return; }
-                var a = document.querySelector('audio, video');
-                if (a) { a.currentTime = Math.max(0, a.currentTime - 15); }
+                };
             })();
         """.trimIndent()
     }
