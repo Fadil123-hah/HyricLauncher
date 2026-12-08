@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Formal Studio Graphite / Neutral Monochrome Palette (Strictly NO Purple) -->
+    <color name="cero_bg_base">#0D0F12</color>
+    <color name="cero_bg_surface">#15181C</color>
+    <color name="cero_bg_elevated">#1E2228</color>
+    <color name="cero_bg_input">#111317</color>
+
+    <!-- Glass Real-Blur Overlays (Neutral Frosted Acrylic) -->
+    <color name="cero_glass_overlay">#4D111418</color>
+    <color name="cero_glass_card_tint">#1FFFFFFF</color>
+    <color name="cero_glass_border">#33FFFFFF</color>
+
+    <!-- Neo Solid Matte Mode -->
+    <color name="cero_neo_surface">#181B20</color>
+    <color name="cero_neo_border">#2F353F</color>
+
+    <!-- Typography Hierarchy (WCAG AAA/AA Crisp Neutral) -->
+    <color name="cero_text_primary">#F3F4F6</color>
+    <color name="cero_text_secondary">#A1A7B3</color>
+    <color name="cero_text_muted">#6E7582</color>
+
+    <!-- Formal Accents: Brushed Silver, Slate Steel, Status Semantics -->
+    <color name="cero_accent_primary">#E5E7EB</color>
+    <color name="cero_accent_contrast">#0D0F12</color>
+    <color name="cero_accent_steel">#94A3B8</color>
+    <color name="cero_online_green">#10B981</color>
+    <color name="cero_warn_amber">#F59E0B</color>
+    <color name="cero_danger_red">#EF4444</color>
+</resources>

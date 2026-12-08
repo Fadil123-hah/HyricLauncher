@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.CeroFormal" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/cero_accent_primary</item>
+        <item name="colorOnPrimary">@color/cero_accent_contrast</item>
+        <item name="colorSurface">@color/cero_bg_surface</item>
+        <item name="colorOnSurface">@color/cero_text_primary</item>
+        <item name="android:windowBackground">@color/cero_bg_base</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/cero_bg_base</item>
+        <item name="android:windowTranslucentStatus">false</item>
+    </style>
+</resources>
