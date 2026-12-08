@@ -9,15 +9,19 @@
     <string name="perm_title">Izinkan Pemutaran Latar Belakang</string>
     <string name="perm_desc">Agar musik tetap stabil saat layar mati atau pindah aplikasi, aktifkan izin notifikasi dan pengecualian penghemat baterai.</string>
     <string name="perm_item_notif_title">Notifikasi Media</string>
-    <string name="perm_item_notif_desc">Menjaga sesi audio tetap aktif di bilah notifikasi.</string>
+    <string name="perm_item_notif_desc">Menampilkan panel kontrol musik &amp; menjaga audio tetap aktif.</string>
     <string name="perm_item_battery_title">Latar Belakang Tanpa Batas</string>
     <string name="perm_item_battery_desc">Mencegah sistem menghentikan musik saat layar terkunci.</string>
     <string name="perm_allow">Aktifkan Izin</string>
     <string name="perm_later">Nanti Saja</string>
 
     <string name="notif_channel_name">Pemutaran Audio</string>
-    <string name="notif_channel_desc">Menjaga pemutaran musik tetap berjalan stabil di latar belakang</string>
+    <string name="notif_channel_desc">Panel kontrol musik &amp; pemutaran audio latar belakang</string>
     <string name="notif_title">Dilzx AM</string>
-    <string name="notif_subtitle">Audio latar belakang aktif</string>
+    <string name="notif_subtitle">am.dilzx.web.id</string>
+    <string name="notif_prev">Sebelumnya</string>
+    <string name="notif_play">Putar</string>
+    <string name="notif_pause">Jeda</string>
+    <string name="notif_next">Berikutnya</string>
     <string name="notif_stop">Hentikan</string>
 </resources>

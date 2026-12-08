@@ -39,6 +39,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import id.web.dilzx.am.databinding.ActivityMainBinding
 import id.web.dilzx.am.service.BackgroundAudioService
+import id.web.dilzx.am.service.MediaControlBus
 import id.web.dilzx.am.ui.PermissionSheetDialog
 
 class MainActivity : AppCompatActivity() {
@@ -84,6 +85,7 @@ class MainActivity : AppCompatActivity() {
 
         applyEdgeInsets()
         setupWebView()
+        setupMediaPanelControlListener()
         setupBackNavigation()
 
         binding.btnRetry.setOnClickListener {
@@ -116,6 +118,32 @@ class MainActivity : AppCompatActivity() {
             )
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
+        }
+    }
+
+    private fun setupMediaPanelControlListener() {
+        MediaControlBus.commandListener = { command ->
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                when (command) {
+                    MediaControlBus.Command.PLAY -> {
+                        binding.webView.evaluateJavascript(JS_PLAY_MEDIA, null)
+                    }
+                    MediaControlBus.Command.PAUSE,
+                    MediaControlBus.Command.STOP -> {
+                        binding.webView.evaluateJavascript(JS_PAUSE_MEDIA, null)
+                    }
+                    MediaControlBus.Command.TOGGLE_PLAY_PAUSE -> {
+                        binding.webView.evaluateJavascript(JS_TOGGLE_MEDIA, null)
+                    }
+                    MediaControlBus.Command.NEXT -> {
+                        binding.webView.evaluateJavascript(JS_NEXT_TRACK, null)
+                    }
+                    MediaControlBus.Command.PREVIOUS -> {
+                        binding.webView.evaluateJavascript(JS_PREV_TRACK, null)
+                    }
+                }
+            }
         }
     }
 
@@ -217,7 +245,6 @@ class MainActivity : AppCompatActivity() {
 
                 if (scheme == "http" || scheme == "https") {
                     val host = uri.host?.lowercase().orEmpty()
-                    // Keep target domain inside WebView; hand off external social/store links
                     if (host == TARGET_HOST || host.endsWith(".$TARGET_HOST")) {
                         return false
                     }
@@ -230,6 +257,10 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
+                // Inject lightweight audio observer so the notification media panel
+                // syncs real play/pause state & track title from the web page.
+                view?.evaluateJavascript(JS_INSTALL_AUDIO_OBSERVER, null)
+
                 if (!hasMainFrameError && !isInitialLoadComplete) {
                     animateProgressTo(100)
                     revealWebViewWhenReady()
@@ -277,7 +308,6 @@ class MainActivity : AppCompatActivity() {
         if (isInitialLoadComplete || hasMainFrameError) return
         isInitialLoadComplete = true
 
-        // Short 240ms settle so first painted web frame is ready (zero flash)
         binding.loadingOverlay.postDelayed({
             if (isFinishing || isDestroyed) return@postDelayed
             binding.loadingOverlay.animate()
@@ -341,7 +371,6 @@ class MainActivity : AppCompatActivity() {
                 }
             },
             onLater = {
-                // Start service if notifications are already allowed (Android <= 12)
                 if (!needsNotif) startBackgroundAudioServiceSafely()
             }
         )
@@ -413,10 +442,14 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         binding.webView.onResume()
+        if (!needsNotificationPermission() && !BackgroundAudioService.isRunning) {
+            startBackgroundAudioServiceSafely()
+        }
     }
 
     override fun onDestroy() {
         progressAnimator?.cancel()
+        MediaControlBus.commandListener = null
         if (isFinishing) {
             BackgroundAudioService.stop(this)
         }
@@ -429,10 +462,98 @@ class MainActivity : AppCompatActivity() {
         fun ensureBackgroundAudio() {
             runOnUiThread { startBackgroundAudioServiceSafely() }
         }
+
+        @JavascriptInterface
+        fun onMediaStateChanged(title: String?, artist: String?, playing: Boolean) {
+            runOnUiThread {
+                if (!needsNotificationPermission()) {
+                    BackgroundAudioService.updateState(
+                        this@MainActivity,
+                        title,
+                        artist,
+                        playing
+                    )
+                }
+            }
+        }
     }
 
     companion object {
         private const val TARGET_URL = "https://am.dilzx.web.id"
         private const val TARGET_HOST = "am.dilzx.web.id"
+
+        private val JS_INSTALL_AUDIO_OBSERVER = """
+            (function() {
+                if (window.__dilzxAudioHooked) return;
+                window.__dilzxAudioHooked = true;
+                function syncState(playing) {
+                    try {
+                        var meta = (navigator.mediaSession && navigator.mediaSession.metadata) || null;
+                        var title = (meta && meta.title) || document.title || 'Dilzx AM';
+                        var artist = (meta && meta.artist) || 'am.dilzx.web.id';
+                        if (window.DilzxAudio) {
+                            window.DilzxAudio.onMediaStateChanged(title, artist, !!playing);
+                        }
+                    } catch (e) {}
+                }
+                document.addEventListener('play', function(e) {
+                    if (e.target && (e.target.tagName === 'AUDIO' || e.target.tagName === 'VIDEO')) {
+                        syncState(true);
+                    }
+                }, true);
+                document.addEventListener('pause', function(e) {
+                    if (e.target && (e.target.tagName === 'AUDIO' || e.target.tagName === 'VIDEO')) {
+                        syncState(false);
+                    }
+                }, true);
+            })();
+        """.trimIndent()
+
+        private val JS_PLAY_MEDIA = """
+            (function() {
+                var list = document.querySelectorAll('audio, video');
+                for (var i = 0; i < list.length; i++) {
+                    if (list[i].paused) { list[i].play().catch(function(){}); return; }
+                }
+            })();
+        """.trimIndent()
+
+        private val JS_PAUSE_MEDIA = """
+            (function() {
+                var list = document.querySelectorAll('audio, video');
+                for (var i = 0; i < list.length; i++) {
+                    if (!list[i].paused) { list[i].pause(); }
+                }
+            })();
+        """.trimIndent()
+
+        private val JS_TOGGLE_MEDIA = """
+            (function() {
+                var list = document.querySelectorAll('audio, video');
+                for (var i = 0; i < list.length; i++) {
+                    if (list[i].paused) { list[i].play().catch(function(){}); }
+                    else { list[i].pause(); }
+                    return;
+                }
+            })();
+        """.trimIndent()
+
+        private val JS_NEXT_TRACK = """
+            (function() {
+                var btn = document.querySelector('[aria-label*="next" i], [title*="next" i], .next, #next, button[data-action="next"]');
+                if (btn) { btn.click(); return; }
+                var a = document.querySelector('audio, video');
+                if (a && isFinite(a.duration)) { a.currentTime = Math.min(a.duration, a.currentTime + 15); }
+            })();
+        """.trimIndent()
+
+        private val JS_PREV_TRACK = """
+            (function() {
+                var btn = document.querySelector('[aria-label*="prev" i], [title*="prev" i], .prev, #prev, button[data-action="prev"]');
+                if (btn) { btn.click(); return; }
+                var a = document.querySelector('audio, video');
+                if (a) { a.currentTime = Math.max(0, a.currentTime - 15); }
+            })();
+        """.trimIndent()
     }
 }
