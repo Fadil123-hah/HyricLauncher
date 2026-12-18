@@ -16,7 +16,7 @@ android {
         versionName = "1.0.0"
 
         // Ganti ke URL production HTTPS saat deploy hyrify-api
-        buildConfigField("String", "http://ragnamok.duckdns.top:2100/api/v1/", "\"http://10.0.2.2:4100/api/v1/\"")
+        buildConfigField("String", "HYRIFY_BASE_URL", "\"http://ragnamok.duckdns.top:2100/api/v1/\"")
         vectorDrawables { useSupportLibrary = true }
     }
 
