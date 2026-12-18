@@ -1,3 +1,20 @@
 <resources>
     <string name="app_name">Hyrify</string>
+    <string name="tagline">Stream Music</string>
+    <string name="nav_home">Beranda</string>
+    <string name="nav_search">Cari</string>
+    <string name="nav_library">Pustaka</string>
+    <string name="nav_studios">Studio</string>
+    <string name="nav_profile">Profil</string>
+    <string name="guest_mode_label">Mode Tamu</string>
+    <string name="login_button_label">Login</string>
+    <string name="dont_login_label">Jangan Login</string>
+    <string name="offline_banner_label">Offline Mode • Menampilkan lagu lokal dan unduhan</string>
+    <string name="history_paused_label">Riwayat mendengarkan dijeda</string>
+    <string name="play_action">Putar</string>
+    <string name="pause_action">Jeda</string>
+    <string name="next_action">Lagu berikutnya</string>
+    <string name="previous_action">Lagu sebelumnya</string>
+    <string name="lyrics_unavailable">Lirik belum tersedia untuk lagu ini.</string>
+    <string name="terms_agree_label">Saya menyetujui Syarat &amp; Ketentuan serta Kebijakan Privasi Hyrify</string>
 </resources>

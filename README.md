@@ -1,19 +1,22 @@
-# Hyrify Music Stream (`com.dilzx.hyrify`)
+<div align="center">
+<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
+</div>
 
-Proyek Android Kotlin + Jetpack Compose + Material 3 + Media3 ExoPlayer dengan tema Claymorphism turquoise (`#20B8B0` / `#138F8A` / `#8DE3DA`, Light & Dark).
+# Run and deploy your AI Studio app
 
-## Urutan Splash Screen
-1. 2 detik logo **Hyrify** (`res/drawable/hyrify_logo.png`).
-2. Video **Hyric Studio** otomatis mengikuti tema aktif:
-   - Gelap: `res/raw/splash_hyric_dark.mp4`
-   - Terang: `res/raw/splash_hyric_light.mp4`
+This contains everything you need to run your app locally.
 
-## Cara Build APK
-### Opsi 1: Android Studio
-1. Ekstrak folder ini lalu buka dengan Android Studio (Ladybug / terbaru).
-2. Pastikan `HYRIFY_BASE_URL` di `app/build.gradle.kts` mengarah ke server `hyrify-api` kamu.
-3. Pilih **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
+View your app in AI Studio: https://ai.studio/apps/881b6b7d-81a9-42b7-bd34-1efcde967226
 
-### Opsi 2: GitHub Actions (Otomatis di Cloud)
-1. Push isi folder `hyrify-android/` ke repository GitHub.
-2. Buka tab **Actions** → workflow **Build Hyrify APK** akan otomatis menghasilkan artifact `hyrify-debug-apk`.
+## Run Locally
+
+**Prerequisites:**  [Android Studio](https://developer.android.com/studio)
+
+
+1. Open Android Studio
+2. Select **Open** and choose the directory containing this project
+3. Allow Android Studio to fix any incompatibilities as it imports the project.
+4. Create a file named `.env` in the project directory and set `GEMINI_API_KEY` in that file to your Gemini API key (see `.env.example` for an example)
+5. Remove this line from the app's `build.gradle.kts` file: `signingConfig = signingConfigs.getByName("debugConfig")`
+6. Run the app on an emulator or physical device
+7. If you have already published your app in AI Studio, please [request upload key reset](https://support.google.com/googleplay/android-developer/answer/9842756#zippy=%2Crequest-an-upload-key-reset) in Google Play Console.
