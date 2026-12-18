@@ -11,9 +11,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -316,7 +325,47 @@ private fun HyrifyMainShell(
         NavHost(
             navController = navController,
             startDestination = HomeRoute,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            enterTransition = {
+                if (reduceMotion) EnterTransition.None
+                else slideInHorizontally(
+                    initialOffsetX = { fullWidth -> fullWidth / 4 },
+                    animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow)
+                ) + scaleIn(
+                    initialScale = 0.94f,
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+                ) + fadeIn(animationSpec = tween(220))
+            },
+            exitTransition = {
+                if (reduceMotion) ExitTransition.None
+                else slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> -fullWidth / 6 },
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow)
+                ) + scaleOut(
+                    targetScale = 0.96f,
+                    animationSpec = tween(200)
+                ) + fadeOut(animationSpec = tween(180))
+            },
+            popEnterTransition = {
+                if (reduceMotion) EnterTransition.None
+                else slideInHorizontally(
+                    initialOffsetX = { fullWidth -> -fullWidth / 6 },
+                    animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow)
+                ) + scaleIn(
+                    initialScale = 0.96f,
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+                ) + fadeIn(animationSpec = tween(220))
+            },
+            popExitTransition = {
+                if (reduceMotion) ExitTransition.None
+                else slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> fullWidth / 4 },
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow)
+                ) + scaleOut(
+                    targetScale = 0.94f,
+                    animationSpec = tween(200)
+                ) + fadeOut(animationSpec = tween(180))
+            }
         ) {
             composable<HomeRoute> {
                 HomeScreen(
@@ -703,8 +752,14 @@ private fun HyrifyMainShell(
         // Auto-minimized Dynamic Island Bubble
         AnimatedVisibility(
             visible = playbackState.currentTrack != null && !isPlayerExpanded && isBubbleMinimized,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = if (reduceMotion) EnterTransition.None else scaleIn(
+                initialScale = 0.7f,
+                animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium)
+            ) + slideInVertically { it / 2 } + fadeIn(tween(180)),
+            exit = if (reduceMotion) ExitTransition.None else scaleOut(
+                targetScale = 0.75f,
+                animationSpec = tween(160)
+            ) + fadeOut(tween(140)),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
@@ -725,8 +780,14 @@ private fun HyrifyMainShell(
         // Fullscreen Expanded Player + Lyrics + Queue + Audio FX
         AnimatedVisibility(
             visible = isPlayerExpanded && playbackState.currentTrack != null,
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut()
+            enter = if (reduceMotion) EnterTransition.None else slideInVertically(
+                initialOffsetY = { it },
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
+            ) + fadeIn(tween(200)),
+            exit = if (reduceMotion) ExitTransition.None else slideOutVertically(
+                targetOffsetY = { it },
+                animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium)
+            ) + fadeOut(tween(180))
         ) {
             ExpandedPlayerOverlay(
                 playbackState = playbackState,

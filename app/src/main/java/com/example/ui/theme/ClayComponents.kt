@@ -2,6 +2,7 @@ package com.example.ui.theme
 
 import android.graphics.BlurMaskFilter
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -302,6 +303,7 @@ fun ClayButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    leadingContent: (@Composable () -> Unit)? = null,
     isSecondary: Boolean = false
 ) {
     val clay = LocalHyrifyClayPalette.current
@@ -352,7 +354,10 @@ fun ClayButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            if (icon != null) {
+            if (leadingContent != null) {
+                leadingContent()
+                Spacer(modifier = Modifier.width(10.dp))
+            } else if (icon != null) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
@@ -480,25 +485,47 @@ fun ClaySkeleton(
     reduceMotion: Boolean = false
 ) {
     val clay = LocalHyrifyClayPalette.current
-    val alpha = if (reduceMotion) {
-        0.55f
-    } else {
-        val transition = rememberInfiniteTransition(label = "clay_skeleton")
-        val animated by transition.animateFloat(
-            initialValue = 0.35f,
-            targetValue = 0.85f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(900),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "skeleton_alpha"
+    val shape = RoundedCornerShape(cornerRadius)
+    if (reduceMotion) {
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .background(clay.surfaceSecondary.copy(alpha = 0.65f))
         )
-        animated
+        return
     }
+    val baseColor = clay.surfaceSecondary.copy(alpha = if (clay.isDark) 0.55f else 0.78f)
+    val highlightColor = if (clay.isDark) {
+        clay.primary.copy(alpha = 0.20f)
+    } else {
+        Color.White.copy(alpha = 0.90f)
+    }
+    val transition = rememberInfiniteTransition(label = "clay_shimmer")
+    val progress by transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1250, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "shimmer_progress"
+    )
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(cornerRadius))
-            .background(clay.surfaceSecondary.copy(alpha = alpha))
+            .clip(shape)
+            .drawBehind {
+                val width = size.width.coerceAtLeast(1f)
+                val height = size.height.coerceAtLeast(1f)
+                val startX = width * progress
+                val endX = startX + width * 0.75f
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(baseColor, highlightColor, baseColor),
+                        start = Offset(startX, 0f),
+                        end = Offset(endX, height * 0.6f)
+                    )
+                )
+            }
     )
 }
 

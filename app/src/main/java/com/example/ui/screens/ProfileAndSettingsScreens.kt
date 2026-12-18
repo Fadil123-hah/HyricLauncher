@@ -8,6 +8,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Person
@@ -48,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.config.Config
@@ -64,6 +68,7 @@ import com.example.ui.theme.ClayCard
 import com.example.ui.theme.ClayChip
 import com.example.ui.theme.ClayIconButton
 import com.example.ui.theme.HyrifyEmptyState
+import com.example.ui.theme.HyrifyError
 import com.example.ui.theme.HyrifySuccess
 import com.example.ui.theme.HyrifyWarning
 import com.example.ui.theme.LocalHyrifyClayPalette
@@ -119,59 +124,110 @@ fun ProfileScreen(
             )
         }
 
-        // Account Card
-        ClayCard(cornerRadius = 24.dp) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(62.dp)
-                        .clip(CircleShape)
-                        .background(clay.primary.copy(alpha = 0.18f)),
-                    contentAlignment = Alignment.Center
+        // Account Hero Card (Claymorphism style, compact & clean)
+        ClayCard(cornerRadius = 26.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Person,
-                        contentDescription = null,
-                        tint = clay.primary,
-                        modifier = Modifier.size(32.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(66.dp)
+                            .clip(CircleShape)
+                            .background(clay.primary.copy(alpha = 0.16f))
+                            .border(2.dp, clay.primary.copy(alpha = 0.45f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Person,
+                            contentDescription = null,
+                            tint = clay.primary,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = displayName,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = clay.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = when (accountState) {
+                                is AccountState.Authenticated -> accountState.user.email
+                                AccountState.Guest -> "Data tersimpan lokal di perangkat"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = clay.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (accountState is AccountState.Authenticated) HyrifySuccess.copy(alpha = 0.14f)
+                                    else clay.surfaceSecondary
+                                )
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            if (accountState is AccountState.Authenticated) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CloudDone,
+                                    contentDescription = null,
+                                    tint = HyrifySuccess,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                            }
+                            Text(
+                                text = if (accountState is AccountState.Authenticated) "Tersinkron Awan" else "Mode Tamu",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (accountState is AccountState.Authenticated) HyrifySuccess else clay.textSecondary
+                            )
+                        }
+                    }
+                }
+
+                // Integrated 3-column mini stat row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(clay.surfaceSecondary.copy(alpha = 0.55f))
+                        .padding(vertical = 10.dp, horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("$likedCount", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = clay.primary)
+                        Text("Disukai", style = MaterialTheme.typography.labelSmall, color = clay.textSecondary)
+                    }
+                    Box(modifier = Modifier.width(1.dp).height(24.dp).background(clay.border.copy(alpha = 0.4f)))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("$playlistCount", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = clay.primary)
+                        Text("Playlist", style = MaterialTheme.typography.labelSmall, color = clay.textSecondary)
+                    }
+                    Box(modifier = Modifier.width(1.dp).height(24.dp).background(clay.border.copy(alpha = 0.4f)))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("$followedArtistsCount", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = clay.primary)
+                        Text("Diikuti", style = MaterialTheme.typography.labelSmall, color = clay.textSecondary)
+                    }
+                }
+
+                if (accountState is AccountState.Guest) {
+                    ClayButton(
+                        text = "Masuk / Daftar untuk Sinkronisasi",
+                        onClick = onOpenAuth,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-                Spacer(modifier = Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(displayName, style = MaterialTheme.typography.titleLarge, color = clay.textPrimary)
-                    Text(
-                        text = when (accountState) {
-                            is AccountState.Authenticated -> "${accountState.user.email} • Tersinkron"
-                            AccountState.Guest -> "Mode Tamu • Data tersimpan lokal"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = clay.textSecondary
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "$likedCount Disukai • $playlistCount Playlist • $followedArtistsCount Diikuti",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = clay.primary
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            if (accountState is AccountState.Guest) {
-                ClayButton(
-                    text = "Masuk / Daftar untuk Sinkronisasi",
-                    onClick = onOpenAuth,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            } else {
-                ClayButton(
-                    text = "Keluar ke Mode Tamu",
-                    isSecondary = true,
-                    onClick = onLogout,
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
         }
 
@@ -223,6 +279,23 @@ fun ProfileScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = clay.textSecondary
                     )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    val streakFrac = (summary.streak.currentDays / 100f).coerceIn(0.03f, 1f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(clay.surfaceSecondary)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(streakFrac)
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(HyrifyWarning)
+                        )
+                    }
                 }
             }
         }
@@ -349,6 +422,33 @@ fun ProfileScreen(
                 .fillMaxWidth()
                 .testTag("export_recap_button")
         )
+
+        if (accountState is AccountState.Authenticated) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                TextButton(
+                    onClick = onLogout,
+                    modifier = Modifier.testTag("profile_logout_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.Logout,
+                        contentDescription = null,
+                        tint = HyrifyError,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Keluar dari Akun",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = HyrifyError,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
     }
 }
 

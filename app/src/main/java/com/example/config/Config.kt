@@ -3,9 +3,9 @@ package com.example.config
 import android.os.Build
 
 enum class AppEnvironment(val label: String, val defaultUrl: String) {
-    DEV("Development", "http://ragnamok.duckdns.top:2100/"),
-    STAGING("Staging", "http://ragnamok.duckdns.top:2100/"),
-    PROD("Production", "http://ragnamok.duckdns.top:2100/")
+    DEV("Development", "https://am.dilzx.web.id/"),
+    STAGING("Staging", "https://am.dilzx.web.id/"),
+    PROD("Production", "https://am.dilzx.web.id/")
 }
 
 object Config {

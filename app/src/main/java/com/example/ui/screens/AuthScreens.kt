@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -44,6 +47,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -296,6 +303,11 @@ fun AuthScreen(
                         "Daftar" -> "Daftar Akun"
                         else -> "Verifikasi OTP"
                     },
+                    icon = when (mode) {
+                        "Masuk" -> Icons.Rounded.Email
+                        "Daftar" -> Icons.Rounded.PersonAdd
+                        else -> Icons.Rounded.Lock
+                    },
                     enabled = submitEnabled,
                     onClick = {
                         when (mode) {
@@ -311,6 +323,7 @@ fun AuthScreen(
 
                 ClayButton(
                     text = "Lanjutkan dengan Google",
+                    leadingContent = { GoogleLogoBadge(modifier = Modifier.size(18.dp)) },
                     isSecondary = true,
                     onClick = {
                         if (Config.GOOGLE_WEB_CLIENT_ID.isBlank()) {
@@ -355,4 +368,49 @@ fun AuthScreen(
 
 object PasswordValidation {
     fun hasMinLength(password: String): Boolean = password.length >= 8
+}
+
+@Composable
+private fun GoogleLogoBadge(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val stroke = size.minDimension * 0.22f
+        val r = (size.minDimension - stroke) / 2f
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        drawArc(
+            color = Color(0xFFEA4335),
+            startAngle = -140f,
+            sweepAngle = 100f,
+            useCenter = false,
+            style = Stroke(width = stroke, cap = StrokeCap.Butt)
+        )
+        drawArc(
+            color = Color(0xFFFBBC05),
+            startAngle = 140f,
+            sweepAngle = 80f,
+            useCenter = false,
+            style = Stroke(width = stroke, cap = StrokeCap.Butt)
+        )
+        drawArc(
+            color = Color(0xFF34A853),
+            startAngle = 40f,
+            sweepAngle = 100f,
+            useCenter = false,
+            style = Stroke(width = stroke, cap = StrokeCap.Butt)
+        )
+        drawArc(
+            color = Color(0xFF4285F4),
+            startAngle = -40f,
+            sweepAngle = 80f,
+            useCenter = false,
+            style = Stroke(width = stroke, cap = StrokeCap.Butt)
+        )
+        drawLine(
+            color = Color(0xFF4285F4),
+            start = Offset(cx, cy),
+            end = Offset(cx + r, cy),
+            strokeWidth = stroke,
+            cap = StrokeCap.Butt
+        )
+    }
 }
