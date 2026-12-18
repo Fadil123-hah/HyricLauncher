@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "DilzxAM"
+rootProject.name = "Hyrify"
 include(":app")
