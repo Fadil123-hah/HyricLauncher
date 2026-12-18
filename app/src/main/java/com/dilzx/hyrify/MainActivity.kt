@@ -28,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.dilzx.hyrify.data.local.LocalLibraryStore
+import com.dilzx.hyrify.data.local.LocalMusicScanner
 import com.dilzx.hyrify.data.local.PreferencesManager
 import com.dilzx.hyrify.data.model.ArtistProfile
 import com.dilzx.hyrify.data.model.ForYouSection
@@ -38,6 +40,7 @@ import com.dilzx.hyrify.data.model.Track
 import com.dilzx.hyrify.data.repository.MusicRepository
 import com.dilzx.hyrify.media.PlayerController
 import com.dilzx.hyrify.ui.components.BubbleBottomNav
+import com.dilzx.hyrify.ui.components.GuestLoginPromptDialog
 import com.dilzx.hyrify.ui.components.MainTab
 import com.dilzx.hyrify.ui.components.MiniPlayerBar
 import com.dilzx.hyrify.ui.screens.ArtistDetailScreen
@@ -81,8 +84,20 @@ private fun HyrifyRoot() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { PreferencesManager(context) }
+    val localStore = remember { LocalLibraryStore(context) }
     val repo = remember { MusicRepository() }
-    val playerController = remember { PlayerController(context, scope) }
+
+    val playTrackRef = remember { mutableStateOf<(Track) -> Unit>({}) }
+    val playerController = remember {
+        PlayerController(
+            context = context,
+            scope = scope,
+            onRequestTrackPlay = { next -> playTrackRef.value(next) },
+            onPreloadNext = { next ->
+                scope.launch { repo.resolvePlay(next) } // Warm CDN cache silently 40–60s before end
+            }
+        )
+    }
 
     DisposableEffect(Unit) {
         onDispose { playerController.release() }
@@ -92,8 +107,11 @@ private fun HyrifyRoot() {
     val authToken by prefs.authToken.collectAsState(initial = null)
     val userName by prefs.userName.collectAsState(initial = null)
     val userEmail by prefs.userEmail.collectAsState(initial = null)
+    val localSnap by localStore.snapshot.collectAsState()
     val playback by playerController.state.collectAsState()
+    val eqState by playerController.eqState.collectAsState()
 
+    val isSignedIn = !authToken.isNullOrBlank()
     val isDarkResolved = when (themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
@@ -103,6 +121,9 @@ private fun HyrifyRoot() {
     var showSplash by remember { mutableStateOf(true) }
     var activeTab by remember { mutableStateOf(MainTab.HOME) }
     var overlay by remember { mutableStateOf<OverlayRoute>(OverlayRoute.None) }
+
+    // Guest login prompt
+    var pendingGuestAction by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
 
     // Home data
     var homeSections by remember { mutableStateOf<List<ForYouSection>>(emptyList()) }
@@ -119,11 +140,12 @@ private fun HyrifyRoot() {
     var authLoading by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
 
-    // Artist, Lyrics, Library, Recap
+    // Local device music, Artist, Lyrics, Remote Playlists, Recap
+    var localDeviceTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
     var artistProfile by remember { mutableStateOf<ArtistProfile?>(null) }
     var artistLoading by remember { mutableStateOf(false) }
     var currentLyrics by remember { mutableStateOf<LyricsResponse?>(null) }
-    var playlists by remember { mutableStateOf<List<PlaylistItem>>(emptyList()) }
+    var remotePlaylists by remember { mutableStateOf<List<PlaylistItem>>(emptyList()) }
     var recap by remember { mutableStateOf(RecapData()) }
 
     fun refreshHome() {
@@ -135,7 +157,8 @@ private fun HyrifyRoot() {
             tr.onSuccess { trendingTracks = it }
             fy.onSuccess { homeSections = it }
             if (tr.isFailure && fy.isFailure) {
-                homeError = "Tidak bisa terhubung ke Hyrify API (${Config.BASE_URL}). Pastikan server berjalan."
+                // Pesan ramah tanpa membocorkan alamat server/API internal
+                homeError = "Tidak dapat memuat katalog musik saat ini. Periksa koneksimu atau putar musik lokal di Library."
             }
             homeLoading = false
         }
@@ -143,24 +166,49 @@ private fun HyrifyRoot() {
 
     fun refreshLibraryAndRecap() {
         scope.launch {
-            repo.loadPlaylists(authToken).onSuccess { playlists = it }
+            if (isSignedIn) {
+                repo.loadPlaylists(authToken).onSuccess { remotePlaylists = it }
+            }
             repo.loadRecap(authToken).onSuccess { recap = it }
         }
     }
 
-    fun playTrack(track: Track) {
+    fun performPlayTrack(track: Track) {
         scope.launch {
             currentLyrics = null
             playerController.setBuffering(track)
+            localStore.recordRecent(track)
+
+            if (track.source == "local" && !track.previewUrl.isNullOrBlank()) {
+                playerController.playUrl(track, track.previewUrl)
+                return@launch
+            }
+
             val resolved = repo.resolvePlay(track)
             resolved.onSuccess { playRes ->
                 playerController.playUrl(track, playRes.url)
                 repo.recordListening(track, listenedSec = 15, completed = false, token = authToken)
                 repo.loadLyrics(track).onSuccess { currentLyrics = it }
                 refreshLibraryAndRecap()
-            }.onFailure { err ->
-                playerController.setError(err.message ?: "Gagal memutar lagu.")
+            }.onFailure {
+                playerController.setError("Lagu belum dapat diputar saat ini. Coba lagi sebentar.")
             }
+        }
+    }
+
+    playTrackRef.value = ::performPlayTrack
+
+    fun playFromList(track: Track, list: List<Track>) {
+        val idx = list.indexOfFirst { it.title == track.title && it.artist == track.artist }.coerceAtLeast(0)
+        playerController.setQueueAndSelect(list, idx)
+        performPlayTrack(track)
+    }
+
+    fun guardGuestAction(label: String, action: () -> Unit) {
+        if (isSignedIn || localSnap.guestWarningAcknowledged) {
+            action()
+        } else {
+            pendingGuestAction = label to action
         }
     }
 
@@ -178,6 +226,11 @@ private fun HyrifyRoot() {
         refreshHome()
         refreshLibraryAndRecap()
     }
+
+    val combinedPlaylists = remember(localSnap.localPlaylists, remotePlaylists) {
+        localSnap.localPlaylists + remotePlaylists
+    }
+    val currentLiked = localStore.isLiked(playback.currentTrack)
 
     HyrifyTheme(themeMode = themeMode) {
         val p = LocalClayPalette.current
@@ -202,11 +255,11 @@ private fun HyrifyRoot() {
                         MainTab.HOME -> HomeScreen(
                             userName = userName,
                             sections = homeSections,
-                            trending = trendingTracks,
+                            trending = if (trendingTracks.isNotEmpty()) trendingTracks else localSnap.recentTracks,
                             isLoading = homeLoading,
                             errorMessage = homeError,
                             currentTrackId = playback.currentTrack?.id,
-                            onPlayTrack = ::playTrack,
+                            onPlayTrack = { track -> playFromList(track, trendingTracks.ifEmpty { listOf(track) }) },
                             onOpenArtist = ::openArtist,
                             onOpenSettings = { overlay = OverlayRoute.Settings },
                             onRefresh = ::refreshHome
@@ -221,21 +274,35 @@ private fun HyrifyRoot() {
                                 if (searchQuery.isNotBlank()) {
                                     scope.launch {
                                         isSearching = true
+                                        localStore.addSearchQuery(searchQuery)
                                         repo.search(searchQuery).onSuccess { searchResults = it }
                                         isSearching = false
                                     }
                                 }
                             },
-                            onPlayTrack = ::playTrack,
+                            onPlayTrack = { track -> playFromList(track, searchResults.ifEmpty { listOf(track) }) },
                             onOpenArtist = ::openArtist
                         )
 
                         MainTab.LIBRARY -> LibraryScreen(
-                            playlists = playlists,
-                            onCreatePlaylist = { name ->
+                            likedTracks = localSnap.likedTracks,
+                            localDeviceTracks = localDeviceTracks,
+                            playlists = combinedPlaylists,
+                            onScanLocalMusic = {
                                 scope.launch {
-                                    repo.createPlaylist(name, "", authToken)
-                                    refreshLibraryAndRecap()
+                                    localDeviceTracks = LocalMusicScanner.scanDeviceAudio(context)
+                                }
+                            },
+                            onPlayTrackFromList = ::playFromList,
+                            onCreatePlaylist = { name ->
+                                guardGuestAction("playlist") {
+                                    scope.launch {
+                                        localStore.createLocalPlaylist(name)
+                                        if (isSignedIn) {
+                                            repo.createPlaylist(name, "", authToken)
+                                            refreshLibraryAndRecap()
+                                        }
+                                    }
                                 }
                             },
                             onOpenBeatStudio = { overlay = OverlayRoute.BeatStudio },
@@ -245,7 +312,7 @@ private fun HyrifyRoot() {
                         MainTab.PROFILE -> ProfileScreen(
                             userName = userName,
                             userEmail = userEmail,
-                            isSignedIn = !authToken.isNullOrBlank(),
+                            isSignedIn = isSignedIn,
                             recap = recap,
                             onOpenAuth = {
                                 authError = null
@@ -254,6 +321,7 @@ private fun HyrifyRoot() {
                             onLogout = {
                                 scope.launch {
                                     prefs.clearSession()
+                                    remotePlaylists = emptyList()
                                     refreshLibraryAndRecap()
                                 }
                             },
@@ -269,6 +337,14 @@ private fun HyrifyRoot() {
                     ) {
                         MiniPlayerBar(
                             playback = playback,
+                            isLiked = currentLiked,
+                            onToggleLike = {
+                                playback.currentTrack?.let { t ->
+                                    guardGuestAction("lagu disukai") {
+                                        scope.launch { localStore.toggleLike(t) }
+                                    }
+                                }
+                            },
                             onTogglePlay = { playerController.togglePlayPause() },
                             onOpenPlayer = { overlay = OverlayRoute.Player }
                         )
@@ -287,10 +363,33 @@ private fun HyrifyRoot() {
                         when (overlay) {
                             OverlayRoute.Player -> PlayerSheet(
                                 playback = playback,
+                                eqState = eqState,
                                 lyrics = currentLyrics,
+                                isLiked = currentLiked,
                                 onClose = { overlay = OverlayRoute.None },
+                                onToggleLike = {
+                                    playback.currentTrack?.let { t ->
+                                        guardGuestAction("lagu disukai") {
+                                            scope.launch { localStore.toggleLike(t) }
+                                        }
+                                    }
+                                },
                                 onTogglePlay = { playerController.togglePlayPause() },
+                                onSkipNext = { playerController.skipToNext() },
+                                onSkipPrev = { playerController.skipToPrevious() },
+                                onToggleShuffle = { playerController.toggleShuffle() },
+                                onCycleRepeat = { playerController.cycleRepeatMode() },
                                 onSeek = { playerController.seekTo(it) },
+                                onSelectQueueItem = { idx ->
+                                    playback.queue.getOrNull(idx)?.let { qTrack ->
+                                        playerController.setQueueAndSelect(playback.queue, idx)
+                                        performPlayTrack(qTrack)
+                                    }
+                                },
+                                onRemoveQueueItem = { idx -> playerController.removeFromQueue(idx) },
+                                onStartSleepTimer = { min -> playerController.startSleepTimer(min) },
+                                onCancelSleepTimer = { playerController.cancelSleepTimer() },
+                                onApplyEqPreset = { preset -> playerController.applyEqPreset(preset) },
                                 onOpenArtist = { name -> openArtist(name) },
                                 onOpenBeatStudio = { overlay = OverlayRoute.BeatStudio },
                                 onOpenPosterStudio = { overlay = OverlayRoute.PosterStudio }
@@ -318,7 +417,7 @@ private fun HyrifyRoot() {
                                             } else {
                                                 authError = resp.error ?: "Login gagal."
                                             }
-                                        }.onFailure { authError = it.message ?: "Gagal menghubungi server." }
+                                        }.onFailure { authError = "Tidak dapat masuk saat ini. Coba lagi." }
                                         authLoading = false
                                     }
                                 },
@@ -337,7 +436,7 @@ private fun HyrifyRoot() {
                                             } else {
                                                 authError = resp.error ?: "Registrasi gagal."
                                             }
-                                        }.onFailure { authError = it.message ?: "Gagal menghubungi server." }
+                                        }.onFailure { authError = "Tidak dapat mendaftar saat ini. Coba lagi." }
                                         authLoading = false
                                     }
                                 },
@@ -355,10 +454,32 @@ private fun HyrifyRoot() {
                                 artist = artistProfile,
                                 isLoading = artistLoading,
                                 onBack = { overlay = OverlayRoute.None },
-                                onPlayTrack = ::playTrack
+                                onPlayTrack = { track ->
+                                    val list = artistProfile?.tracks ?: listOf(track)
+                                    playFromList(track, list)
+                                }
                             )
                             OverlayRoute.None -> Unit
                         }
+                    }
+
+                    pendingGuestAction?.let { (label, action) ->
+                        GuestLoginPromptDialog(
+                            actionLabel = label,
+                            onLogin = {
+                                pendingGuestAction = null
+                                authError = null
+                                overlay = OverlayRoute.Auth
+                            },
+                            onContinueGuest = {
+                                pendingGuestAction = null
+                                scope.launch {
+                                    localStore.acknowledgeGuestWarning()
+                                    action()
+                                }
+                            },
+                            onDismiss = { pendingGuestAction = null }
+                        )
                     }
                 }
             }

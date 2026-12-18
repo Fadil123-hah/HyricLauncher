@@ -1,5 +1,6 @@
 package com.dilzx.hyrify.data.api
 
+import com.dilzx.hyrify.BuildConfig
 import com.dilzx.hyrify.Config
 import com.dilzx.hyrify.data.model.ArtistResponse
 import com.dilzx.hyrify.data.model.AuthResponse
@@ -41,6 +42,11 @@ interface HyrifyApi {
     @GET("music/trending")
     suspend fun getTrending(): SearchResponse
 
+    @GET("music/autoplay")
+    suspend fun getAutoplay(
+        @Query("q") seed: String
+    ): SearchResponse
+
     @GET("foryou")
     suspend fun getForYou(): ForYouResponse
 
@@ -80,12 +86,21 @@ interface HyrifyApi {
 }
 
 object ApiClient {
+    private val logging = HttpLoggingInterceptor().apply {
+        // Jangan log URL/request pada build release agar endpoint tetap tidak terlihat di logcat.
+        level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
+    }
+
     private val okHttp = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(35, TimeUnit.SECONDS)
-        .addInterceptor(HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BASIC
-        })
+        .addInterceptor { chain ->
+            val req = chain.request().newBuilder()
+                .header("X-App-Client", "Hyrify-Android/${Config.APP_VERSION}")
+                .build()
+            chain.proceed(req)
+        }
+        .addInterceptor(logging)
         .build()
 
     val api: HyrifyApi by lazy {

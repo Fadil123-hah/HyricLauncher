@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,9 +26,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,17 +41,27 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.dilzx.hyrify.data.model.ForYouSection
 import com.dilzx.hyrify.data.model.Track
+import com.dilzx.hyrify.ui.components.MiniEqualizerBars
 import com.dilzx.hyrify.ui.theme.HyrifyPrimary
 import com.dilzx.hyrify.ui.theme.HyrifyPrimaryDark
 import com.dilzx.hyrify.ui.theme.LocalClayPalette
 import com.dilzx.hyrify.ui.theme.clayPill
+import com.dilzx.hyrify.ui.theme.clayShimmer
 import com.dilzx.hyrify.ui.theme.claySurface
 import java.util.Calendar
+
+private val MixBadgeColors = listOf(
+    Color(0xFF20B8B0), // turquoise
+    Color(0xFFF2A93B), // amber
+    Color(0xFF4C8BF5), // blue
+    Color(0xFFE05D7B)  // rose
+)
 
 @Composable
 fun HomeScreen(
@@ -73,21 +82,29 @@ fun HomeScreen(
 
     val greeting = remember {
         when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-            in 4..10 -> "Selamat pagi"
-            in 11..14 -> "Selamat siang"
-            in 15..18 -> "Selamat sore"
-            else -> "Selamat malam"
+            in 4..10 -> "Good morning"
+            in 11..14 -> "Good afternoon"
+            in 15..18 -> "Good afternoon"
+            else -> "Good evening"
         }
     }
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(p.bg),
-        contentPadding = PaddingValues(top = 18.dp, bottom = 180.dp),
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        HyrifyPrimary.copy(alpha = if (p.isDark) 0.14f else 0.08f),
+                        p.bg,
+                        p.bg
+                    )
+                )
+            ),
+        contentPadding = PaddingValues(top = 16.dp, bottom = 190.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        // Header (msh-top)
+        // Header matching approved msh-top
         item {
             Row(
                 modifier = Modifier
@@ -97,14 +114,13 @@ fun HomeScreen(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(HyrifyPrimary, HyrifyPrimaryDark))),
+                        .size(44.dp)
+                        .clayPill(isSelected = true),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = (userName?.take(2) ?: "HY").uppercase(),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = Color.White
                     )
                 }
@@ -112,32 +128,24 @@ fun HomeScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = greeting,
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = p.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (!userName.isNullOrBlank()) {
-                        Text(
-                            text = userName,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = p.textSecondary
-                        )
+                        Text(userName, style = MaterialTheme.typography.bodySmall, color = p.textSecondary)
                     }
                 }
-                IconButton(onClick = onRefresh) {
-                    Icon(Icons.Rounded.History, contentDescription = "Riwayat", tint = p.text)
-                }
-                IconButton(onClick = onRefresh) {
-                    Icon(Icons.Rounded.Notifications, contentDescription = "Terbaru", tint = p.text)
-                }
-                IconButton(onClick = onOpenSettings) {
-                    Icon(Icons.Rounded.Settings, contentDescription = "Pengaturan", tint = p.text)
-                }
+                ClayHeaderIcon(Icons.Rounded.Notifications, "Notifikasi", onRefresh)
+                Spacer(Modifier.width(8.dp))
+                ClayHeaderIcon(Icons.Rounded.History, "Riwayat", onRefresh)
+                Spacer(Modifier.width(8.dp))
+                ClayHeaderIcon(Icons.Rounded.Settings, "Pengaturan", onOpenSettings)
             }
         }
 
-        // Filter chips (msh-chips)
+        // Tactile Clay filter chips
         item {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -149,11 +157,11 @@ fun HomeScreen(
                         modifier = Modifier
                             .clayPill(isSelected)
                             .clickable { selectedChip = chip }
-                            .padding(horizontal = 18.dp, vertical = 9.dp)
+                            .padding(horizontal = 20.dp, vertical = 10.dp)
                     ) {
                         Text(
                             text = chip,
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = if (isSelected) Color.White else p.text
                         )
                     }
@@ -162,14 +170,28 @@ fun HomeScreen(
         }
 
         if (isLoading && trending.isEmpty() && sections.isEmpty()) {
+            // Shimmer Clay Skeletons (PRD §18)
             item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp),
-                    contentAlignment = Alignment.Center
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    CircularProgressIndicator(color = HyrifyPrimary)
+                    repeat(3) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(Modifier.weight(1f).height(62.dp).clayShimmer(16.dp))
+                            Box(Modifier.weight(1f).height(62.dp).clayShimmer(16.dp))
+                        }
+                    }
+                }
+            }
+            item {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    repeat(2) {
+                        Box(Modifier.width(160.dp).height(200.dp).clayShimmer(22.dp))
+                    }
                 }
             }
         } else if (errorMessage != null && trending.isEmpty()) {
@@ -178,15 +200,11 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .claySurface(cornerRadius = 20.dp)
-                        .padding(20.dp),
+                        .claySurface(cornerRadius = 24.dp)
+                        .padding(22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(
-                        text = errorMessage,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = p.textSecondary
-                    )
+                    Text(errorMessage, style = MaterialTheme.typography.bodyMedium, color = p.textSecondary)
                     Spacer(Modifier.height(10.dp))
                     TextButton(onClick = onRefresh) {
                         Icon(Icons.Rounded.Refresh, contentDescription = null, tint = HyrifyPrimary)
@@ -196,16 +214,15 @@ fun HomeScreen(
                 }
             }
         } else {
-            // 2x3 quick recent tiles (msh-recent)
+            // 2x3 puffy pillow Recently Played grid (msh-recent)
             item {
                 val quickTiles = trending.take(5)
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Pair into rows of 2, including Liked Songs clay tile
                     val pairs = buildList<Track?> {
-                        add(null) // Liked Songs placeholder tile
+                        add(null) // Liked Songs clay tile
                         addAll(quickTiles)
                     }.chunked(2)
 
@@ -219,31 +236,27 @@ fun HomeScreen(
                                     Row(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(58.dp)
-                                            .claySurface(cornerRadius = 14.dp, elevation = 5.dp)
+                                            .height(62.dp)
+                                            .claySurface(cornerRadius = 18.dp, elevation = 8.dp)
                                             .clickable { trending.firstOrNull()?.let(onPlayTrack) },
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(58.dp)
+                                                .size(62.dp)
+                                                .clip(RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
                                                 .background(
                                                     Brush.linearGradient(
-                                                        listOf(HyrifyPrimary, HyrifyPrimaryDark)
+                                                        listOf(Color(0xFF4CE0D8), HyrifyPrimary, HyrifyPrimaryDark)
                                                     )
                                                 ),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(
-                                                Icons.Rounded.Favorite,
-                                                contentDescription = "Liked Songs",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(22.dp)
-                                            )
+                                            Icon(Icons.Rounded.Favorite, contentDescription = "Liked Songs", tint = Color.White, modifier = Modifier.size(24.dp))
                                         }
                                         Text(
                                             text = "Liked Songs",
-                                            style = MaterialTheme.typography.titleSmall,
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                             color = p.text,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -255,11 +268,8 @@ fun HomeScreen(
                                     Row(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(58.dp)
-                                            .claySurface(
-                                                cornerRadius = 14.dp,
-                                                elevation = if (isCurrent) 8.dp else 5.dp
-                                            )
+                                            .height(62.dp)
+                                            .claySurface(cornerRadius = 18.dp, elevation = if (isCurrent) 12.dp else 7.dp)
                                             .clickable { onPlayTrack(item) },
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -268,7 +278,8 @@ fun HomeScreen(
                                             contentDescription = item.title,
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier
-                                                .size(58.dp)
+                                                .size(62.dp)
+                                                .clip(RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
                                                 .background(p.surfaceSecondary)
                                         )
                                         Text(
@@ -277,8 +288,13 @@ fun HomeScreen(
                                             color = if (isCurrent) HyrifyPrimary else p.text,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.padding(horizontal = 10.dp)
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(horizontal = 10.dp)
                                         )
+                                        if (isCurrent) {
+                                            MiniEqualizerBars(isPlaying = true, modifier = Modifier.padding(end = 10.dp))
+                                        }
                                     }
                                 }
                             }
@@ -288,7 +304,6 @@ fun HomeScreen(
                 }
             }
 
-            // Dynamic sections ("Made for you", "Chill Mix", "Live and loud")
             val visibleSections = sections.filter {
                 selectedChip == "All" ||
                     it.title.contains(selectedChip, ignoreCase = true) ||
@@ -306,12 +321,12 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = sec.title,
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
                             color = p.text
                         )
                         Text(
-                            text = "Lihat semua",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "Show all",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = HyrifyPrimary
                         )
                     }
@@ -320,27 +335,47 @@ fun HomeScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        items(sec.tracks) { track ->
+                        itemsIndexed(sec.tracks) { idx, track ->
+                            val badgeColor = MixBadgeColors[idx % MixBadgeColors.size]
                             Column(
                                 modifier = Modifier
-                                    .width(152.dp)
-                                    .claySurface(cornerRadius = 18.dp, elevation = 6.dp)
+                                    .width(164.dp)
+                                    .claySurface(cornerRadius = 22.dp, elevation = 10.dp)
                                     .clickable { onPlayTrack(track) }
                                     .padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                AsyncImage(
-                                    model = track.thumbnail,
-                                    contentDescription = track.title,
-                                    contentScale = ContentScale.Crop,
+                                Box(
                                     modifier = Modifier
-                                        .size(132.dp)
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .size(144.dp)
+                                        .clip(RoundedCornerShape(16.dp))
                                         .background(p.surfaceSecondary)
-                                )
+                                ) {
+                                    AsyncImage(
+                                        model = track.thumbnail,
+                                        contentDescription = track.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    // Colored corner label matching approved v2 mockup (msh-cover-label)
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomStart)
+                                            .padding(8.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(badgeColor.copy(alpha = 0.90f))
+                                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(
+                                            text = if (sec.id == "made_for_you") "Mix ${idx + 1}" else track.duration,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
                                 Text(
                                     text = track.title,
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = p.text,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -359,5 +394,23 @@ fun HomeScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ClayHeaderIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    val p = LocalClayPalette.current
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .claySurface(cornerRadius = 14.dp, elevation = 5.dp)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = label, tint = p.text, modifier = Modifier.size(19.dp))
     }
 }

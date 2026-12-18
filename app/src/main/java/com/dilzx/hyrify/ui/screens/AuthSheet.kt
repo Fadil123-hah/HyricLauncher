@@ -12,12 +12,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +59,16 @@ fun AuthSheet(
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var termsAccepted by remember { mutableStateOf(false) }
+
+    val minLengthOk = password.length >= 8
+    val confirmOk = !isRegister || (confirmPassword.isNotEmpty() && confirmPassword == password)
+    val canSubmit = !isLoading &&
+        email.contains("@") &&
+        minLengthOk &&
+        confirmOk &&
+        (!isRegister || (name.isNotBlank() && termsAccepted))
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedContainerColor = p.surface,
@@ -69,7 +84,7 @@ fun AuthSheet(
             .fillMaxSize()
             .background(p.bg)
             .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) {
@@ -82,7 +97,6 @@ fun AuthSheet(
             )
         }
 
-        // Mode switcher pills
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(false to "Masuk", true to "Daftar").forEach { (reg, label) ->
                 val selected = isRegister == reg
@@ -102,13 +116,13 @@ fun AuthSheet(
                 .fillMaxWidth()
                 .claySurface(cornerRadius = 22.dp)
                 .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (isRegister) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nama", color = p.textSecondary) },
+                    label = { Text("Nama tampilan", color = p.textSecondary) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = fieldColors,
@@ -130,7 +144,7 @@ fun AuthSheet(
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
-                label = { Text("Password", color = p.textSecondary) },
+                label = { Text("Password (min. 8 karakter)", color = p.textSecondary) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -138,6 +152,54 @@ fun AuthSheet(
                 colors = fieldColors,
                 modifier = Modifier.fillMaxWidth()
             )
+
+            // Real-time password indicator (PRD §7.4)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = if (minLengthOk) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                    contentDescription = null,
+                    tint = if (minLengthOk) Color(0xFF2ECC71) else p.textSecondary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "Minimal 8 karakter",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (minLengthOk) Color(0xFF2ECC71) else p.textSecondary
+                )
+            }
+
+            if (isRegister) {
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it },
+                    label = { Text("Konfirmasi password", color = p.textSecondary) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
+                    isError = confirmPassword.isNotEmpty() && !confirmOk,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // Unchecked by default per PRD §7.7
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { termsAccepted = !termsAccepted }
+                ) {
+                    Checkbox(
+                        checked = termsAccepted,
+                        onCheckedChange = { termsAccepted = it },
+                        colors = CheckboxDefaults.colors(checkedColor = HyrifyPrimary)
+                    )
+                    Text(
+                        text = "Saya menyetujui Ketentuan Layanan & Kebijakan Privasi Hyrify.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textSecondary
+                    )
+                }
+            }
 
             if (!errorMessage.isNullOrBlank()) {
                 Text(
@@ -154,7 +216,7 @@ fun AuthSheet(
                     if (isRegister) onRegister(name.trim(), email.trim(), password)
                     else onLogin(email.trim(), password)
                 },
-                enabled = !isLoading && email.isNotBlank() && password.length >= 6 && (!isRegister || name.isNotBlank()),
+                enabled = canSubmit,
                 colors = ButtonDefaults.buttonColors(containerColor = HyrifyPrimary, contentColor = Color.White),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
@@ -170,7 +232,7 @@ fun AuthSheet(
         }
 
         Text(
-            text = "Login bersifat opsional. Tanpa login, kamu tetap bisa streaming lagu dan memakai mode tamu.",
+            text = "Login bersifat opsional. Tanpa login, kamu tetap bisa streaming lagu dan menyimpan data secara lokal di perangkat.",
             style = MaterialTheme.typography.bodySmall,
             color = p.textSecondary
         )

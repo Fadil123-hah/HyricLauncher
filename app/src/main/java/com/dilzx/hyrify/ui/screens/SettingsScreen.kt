@@ -1,5 +1,8 @@
 package com.dilzx.hyrify.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,19 +14,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.dilzx.hyrify.Config
-import com.dilzx.hyrify.ui.theme.HyrifyPrimary
 import com.dilzx.hyrify.ui.theme.LocalClayPalette
 import com.dilzx.hyrify.ui.theme.ThemeMode
 import com.dilzx.hyrify.ui.theme.clayPill
@@ -36,6 +41,7 @@ fun SettingsScreen(
     onBack: () -> Unit
 ) {
     val p = LocalClayPalette.current
+    val context = LocalContext.current
 
     Column(
         modifier = Modifier
@@ -80,7 +86,34 @@ fun SettingsScreen(
             }
         }
 
-        // API Info
+        // Permissions shortcut
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .claySurface(cornerRadius = 20.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("Izin & Privasi", style = MaterialTheme.typography.titleMedium, color = p.text)
+            Text(
+                text = "File musik lokal di perangkat tidak pernah diunggah ke server.",
+                style = MaterialTheme.typography.bodySmall,
+                color = p.textSecondary
+            )
+            OutlinedButton(
+                onClick = {
+                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", context.packageName, null)
+                    }
+                    context.startActivity(intent)
+                },
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Kelola Izin Aplikasi", color = p.text)
+            }
+        }
+
+        // About Hyrify (TIDAK menampilkan alamat server/API internal)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -90,10 +123,9 @@ fun SettingsScreen(
         ) {
             Text("Tentang Hyrify", style = MaterialTheme.typography.titleMedium, color = p.text)
             Text("Versi ${Config.APP_VERSION}", style = MaterialTheme.typography.bodyMedium, color = p.text)
-            Text("Package: ${Config.PACKAGE_NAME}", style = MaterialTheme.typography.bodySmall, color = p.textSecondary)
-            Text("Server API: ${Config.BASE_URL}", style = MaterialTheme.typography.bodySmall, color = HyrifyPrimary)
-            Spacer(Modifier.height(4.dp))
-            Text("Dirancang oleh Hyric Studio dengan arsitektur terpisah dari am.dilzx.web.id.", style = MaterialTheme.typography.bodySmall, color = p.textSecondary)
+            Text("Android ${android.os.Build.VERSION.RELEASE} • ${android.os.Build.MODEL}", style = MaterialTheme.typography.bodySmall, color = p.textSecondary)
+            Spacer(Modifier.height(2.dp))
+            Text("Dirancang oleh Hyric Studio.", style = MaterialTheme.typography.bodySmall, color = p.textSecondary)
         }
     }
 }
